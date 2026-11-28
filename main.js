@@ -1,118 +1,127 @@
 'use strict';
 
-const reducirMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
-const EASE_SPRING = 'cubic-bezier(.32, .72, 0, 1)';
+const reducir = matchMedia('(prefers-reduced-motion: reduce)');
+const conPuntero = matchMedia('(hover: hover) and (pointer: fine)');
+const EASE = 'cubic-bezier(.23, 1, .32, 1)';
+const ruta = (nombre) => `img/proyectos/${nombre}.jpg`;
 
-/* ---------- Barra: borde al hacer scroll y sección activa ---------- */
+/* ---------- Barra: fondo translúcido al dejar la portada ---------- */
 const barra = document.getElementById('barra');
-const actualizarBarra = () => barra.classList.toggle('con-scroll', scrollY > 8);
-addEventListener('scroll', actualizarBarra, { passive: true });
-actualizarBarra();
+const portada = document.querySelector('.portada');
+const fotoPortada = document.querySelector('.portada__foto');
+const textoPortada = document.querySelector('.portada__texto');
 
-const enlacesNav = [...document.querySelectorAll('.nav a[href^="#"]')];
-const observadorSecciones = new IntersectionObserver((entradas) => {
-  for (const e of entradas) {
-    if (!e.isIntersecting) continue;
-    for (const a of enlacesNav) {
-      a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id);
-      if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'true');
-    }
-  }
-}, { rootMargin: '-45% 0px -50% 0px' });
-document.querySelectorAll('main section[id]').forEach((s) => observadorSecciones.observe(s));
-
-/* ---------- Menú móvil: nace del botón que lo abre ---------- */
-const menuBtn = document.getElementById('menu-btn');
-const menu = document.getElementById('menu-movil');
-
-function abrirMenu(abrir) {
-  menuBtn.setAttribute('aria-expanded', String(abrir));
-  menuBtn.setAttribute('aria-label', abrir ? 'Cerrar menú' : 'Abrir menú');
-  if (abrir) {
-    menu.hidden = false;
-    menu.classList.add('cerrado');
-    requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.remove('cerrado')));
-  } else {
-    menu.classList.add('cerrado');
-    menu.addEventListener('transitionend', () => {
-      if (menuBtn.getAttribute('aria-expanded') === 'false') menu.hidden = true;
-    }, { once: true });
-  }
+function alDesplazar() {
+  const y = scrollY;
+  barra.classList.toggle('con-fondo', y > innerHeight * 0.6);
+  if (reducir.matches || y > innerHeight) return;
+  // Parallax: la foto baja más lento y el título se aleja
+  const p = y / innerHeight;
+  fotoPortada.style.transform = `translate3d(0, ${y * 0.25}px, 0) scale(${1 + p * 0.06})`;
+  textoPortada.style.transform = `translate3d(0, ${y * -0.15}px, 0)`;
+  textoPortada.style.opacity = String(1 - p * 1.2);
 }
-menuBtn.addEventListener('click', () => abrirMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
-menu.addEventListener('click', (e) => { if (e.target.closest('a')) abrirMenu(false); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { abrirMenu(false); menuBtn.focus(); } });
+addEventListener('scroll', () => requestAnimationFrame(alDesplazar), { passive: true });
+alDesplazar();
 
-/* ---------- Aparición al hacer scroll ---------- */
-const observadorAparece = new IntersectionObserver((entradas) => {
+/* ---------- Aparición escalonada al hacer scroll ---------- */
+const obsAparece = new IntersectionObserver((entradas) => {
   for (const e of entradas) {
     if (!e.isIntersecting) continue;
     e.target.classList.add('visible');
-    observadorAparece.unobserve(e.target);
+    obsAparece.unobserve(e.target);
   }
-}, { rootMargin: '0px 0px -8% 0px' });
-
+}, { rootMargin: '0px 0px -10% 0px' });
 document.querySelectorAll('.aparece').forEach((el) => {
-  // Escalonado suave entre hermanos
   const hermanos = [...el.parentElement.children].filter((h) => h.classList.contains('aparece'));
-  el.style.transitionDelay = Math.min(hermanos.indexOf(el), 4) * 70 + 'ms';
-  observadorAparece.observe(el);
+  el.style.transitionDelay = (Math.min(hermanos.indexOf(el), 3) * 80) + 'ms';
+  obsAparece.observe(el);
 });
 
-/* ---------- Hoja de detalle: sale de la tarjeta y vuelve a ella ---------- */
+/* ---------- Galería en movimiento: dos filas con todas las imágenes ---------- */
+const todas = ['eco-1', 'depanas-1', 'ktest-1', 'grua-1', 'lessa-soham', 'eco-3', 'perlitas-1', 'depanas-3', 'eco-2', 'ktest-2', 'depanas-2', 'eco-4'];
+document.querySelectorAll('.galeria-movil__fila').forEach((fila, i) => {
+  const lista = i ? [...todas].reverse() : todas;
+  const html = lista.map((n) => `<img src="${ruta(n)}" alt="" loading="lazy" onerror="this.remove()">`).join('');
+  fila.innerHTML = html + html; // duplicado para que el bucle no tenga corte
+});
+
+/* ---------- Cursor "Ver" sobre las piezas ---------- */
+const cursor = document.getElementById('cursor-ver');
+if (conPuntero.matches) {
+  document.querySelectorAll('.pieza__marco').forEach((m) => {
+    m.addEventListener('pointerenter', () => cursor.classList.add('visible'));
+    m.addEventListener('pointerleave', () => cursor.classList.remove('visible'));
+  });
+  addEventListener('pointermove', (e) => {
+    cursor.style.setProperty('--x', e.clientX + 'px');
+    cursor.style.setProperty('--y', e.clientY + 'px');
+  }, { passive: true });
+}
+
+/* ---------- Hoja de detalle: nace de la pieza y vuelve a ella ---------- */
 const hoja = document.getElementById('hoja');
 const contenido = document.getElementById('hoja-contenido');
-const botonCerrar = document.getElementById('hoja-cerrar');
-let origen = null;      // botón de la tarjeta que abrió la hoja
-let animacion = null;   // animación en curso (se puede interrumpir)
-
+let origen = null;
+let animacion = null;
 const esMovil = () => matchMedia('(max-width: 600px)').matches;
 
-// Transformación que hace que la hoja "parezca" la tarjeta
-function transformDesdeTarjeta() {
+function desdePieza() {
   if (esMovil()) return 'translateY(100%)';
-  const t = origen.getBoundingClientRect();
+  const t = origen.querySelector('.pieza__marco').getBoundingClientRect();
   const h = hoja.getBoundingClientRect();
   const dx = (t.left + t.width / 2) - (h.left + h.width / 2);
   const dy = (t.top + t.height / 2) - (h.top + h.height / 2);
-  const s = Math.max(t.width / h.width, .3);
-  return `translate(${dx}px, ${dy}px) scale(${s})`;
+  return `translate(${dx}px, ${dy}px) scale(${Math.max(t.width / h.width, .3)})`;
 }
 
 function animarHoja(abrir) {
-  // Interrumpible: parte del valor que se ve en pantalla, no del destino
-  const actual = animacion ? getComputedStyle(hoja).transform : null;
-  const opacidadActual = animacion ? getComputedStyle(hoja).opacity : null;
+  // Interrumpible: arranca desde lo que se ve en pantalla
+  const actualT = animacion ? getComputedStyle(hoja).transform : null;
+  const actualO = animacion ? getComputedStyle(hoja).opacity : null;
   animacion?.cancel();
-
-  if (reducirMovimiento.matches) {
-    animacion = hoja.animate(
-      [{ opacity: opacidadActual ?? (abrir ? 0 : 1) }, { opacity: abrir ? 1 : 0 }],
-      { duration: 200, easing: 'ease', fill: 'forwards' });
+  let cuadros;
+  if (reducir.matches) {
+    cuadros = [{ opacity: actualO ?? (abrir ? 0 : 1) }, { opacity: abrir ? 1 : 0 }];
   } else {
-    const fuera = transformDesdeTarjeta();
-    const desde = actual && actual !== 'none' ? actual : (abrir ? fuera : 'none');
-    animacion = hoja.animate([
-      { transform: desde, opacity: opacidadActual ?? (abrir ? (esMovil() ? 1 : 0) : 1) },
-      { transform: abrir ? 'none' : fuera, opacity: abrir ? 1 : (esMovil() ? 1 : 0) },
-    ], { duration: abrir ? 520 : 380, easing: EASE_SPRING, fill: 'forwards' });
+    const fuera = desdePieza();
+    const movil = esMovil();
+    cuadros = [
+      { transform: actualT && actualT !== 'none' ? actualT : (abrir ? fuera : 'none'), opacity: actualO ?? (abrir && !movil ? 0 : 1) },
+      { transform: abrir ? 'none' : fuera, opacity: abrir || movil ? 1 : 0 },
+    ];
   }
+  const dur = reducir.matches ? 200 : (abrir ? 560 : 400);
+  animacion = hoja.animate(cuadros, { duration: dur, easing: EASE, fill: 'forwards' });
   const esta = animacion;
-  // Red de seguridad: si el navegador no pinta frames (pestaña en segundo plano), la cerramos igual
-  const limite = (esta.effect.getTiming().duration || 0) + 150;
-  setTimeout(() => { if (animacion === esta && esta.playState === 'running') esta.finish(); }, limite);
-  return esta.finished.then(() => { if (animacion === esta) { animacion.cancel(); animacion = null; } return true; }, () => false);
+  // Si el navegador no pinta (pestaña oculta), se termina igual
+  setTimeout(() => { if (animacion === esta && esta.playState === 'running') esta.finish(); }, dur + 150);
+  return esta.finished.then(() => { if (animacion === esta) { esta.cancel(); animacion = null; } return true; }, () => false);
 }
 
-function abrirHoja(boton) {
-  origen = boton;
-  const plantilla = boton.parentElement.querySelector('template.proyecto__detalle');
-  contenido.replaceChildren(plantilla.content.cloneNode(true));
+function abrirHoja(pieza) {
+  origen = pieza;
+  const fotos = pieza.dataset.fotos.split('|');
+  const alts = (pieza.dataset.alts || '').split('|');
+  const titulo = pieza.querySelector('.pieza__titulo').textContent;
+  const frase = pieza.querySelector('.pieza__frase').textContent;
+  const dato = pieza.querySelector('.pieza__dato').textContent;
+  contenido.innerHTML = `
+    <div class="galeria">
+      <div class="galeria__pista" tabindex="0" aria-label="Imágenes de ${titulo}">
+        ${fotos.map((f, i) => `<img src="${ruta(f)}" alt="${alts[i] || titulo}" onerror="this.remove()">`).join('')}
+      </div>
+    </div>
+    <div class="hoja__texto">
+      <h2 id="hoja-titulo">${titulo}</h2>
+      <p>${frase}</p>
+      <span class="dato">${dato}</span>
+    </div>`;
+  const plantilla = pieza.querySelector('template');
+  if (plantilla) contenido.querySelector('.hoja__texto').append(plantilla.content.cloneNode(true));
+  prepararGaleria(contenido.querySelector('.galeria'));
   contenido.scrollTop = 0;
-  const titulo = contenido.querySelector('.detalle__titulo');
-  if (titulo) titulo.id = 'hoja-titulo';
-  prepararGaleria(contenido.querySelector('[data-galeria]'));
-
+  cursor.classList.remove('visible');
   document.documentElement.style.overflow = 'hidden';
   hoja.showModal();
   hoja.classList.add('abierta');
@@ -122,60 +131,50 @@ function abrirHoja(boton) {
 async function cerrarHoja() {
   if (!hoja.open || !hoja.classList.contains('abierta')) return;
   hoja.classList.remove('abierta');
-  const completo = await animarHoja(false);
-  if (!completo || hoja.classList.contains('abierta')) return; // se reabrió a medio camino
+  const ok = await animarHoja(false);
+  if (!ok || hoja.classList.contains('abierta')) return;
   hoja.close();
   document.documentElement.style.overflow = '';
-  origen?.focus({ preventScroll: true });
+  origen?.querySelector('.pieza__abrir').focus({ preventScroll: true });
 }
 
-document.querySelectorAll('.proyecto__abrir').forEach((b) => b.addEventListener('click', () => abrirHoja(b)));
-botonCerrar.addEventListener('click', cerrarHoja);
+document.querySelectorAll('.pieza').forEach((p) => p.querySelector('.pieza__abrir').addEventListener('click', () => abrirHoja(p)));
+document.getElementById('hoja-cerrar').addEventListener('click', cerrarHoja);
 hoja.addEventListener('cancel', (e) => { e.preventDefault(); cerrarHoja(); });
 hoja.addEventListener('click', (e) => { if (e.target === hoja) cerrarHoja(); });
 
-/* ---------- Galería: scroll-snap nativo + flechas y puntos ---------- */
 function prepararGaleria(galeria) {
-  if (!galeria) return;
-  const marco = document.createElement('div');
-  marco.className = 'galeria-marco';
-  galeria.replaceWith(marco);
-  marco.append(galeria);
-  const fotos = [...galeria.querySelectorAll('img')];
-  galeria.setAttribute('tabindex', '0');
-  galeria.setAttribute('aria-label', `Galería de ${fotos.length} foto${fotos.length > 1 ? 's' : ''}`);
-  if (fotos.length < 2) return;
-
-  const crearFlecha = (clase, etiqueta, d) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'galeria__flecha ' + clase;
-    b.setAttribute('aria-label', etiqueta);
-    b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-    return b;
-  };
-  const prev = crearFlecha('galeria__flecha--prev', 'Foto anterior', 'M15 6l-6 6 6 6');
-  const sig = crearFlecha('galeria__flecha--sig', 'Foto siguiente', 'M9 6l6 6-6 6');
-  const puntos = document.createElement('div');
-  puntos.className = 'galeria__puntos';
-  puntos.setAttribute('aria-hidden', 'true');
-  fotos.forEach(() => puntos.append(document.createElement('span')));
-  marco.append(prev, sig, puntos);
-
-  const indice = () => galeria.clientWidth ? Math.round(galeria.scrollLeft / galeria.clientWidth) : 0;
-  const ir = (i) => galeria.scrollTo({ left: i * galeria.clientWidth, behavior: reducirMovimiento.matches ? 'auto' : 'smooth' });
-  const actualizar = () => {
-    const i = indice();
-    prev.disabled = i === 0;
-    sig.disabled = i === fotos.length - 1;
-    [...puntos.children].forEach((p, n) => p.classList.toggle('activo', n === i));
-  };
-  prev.addEventListener('click', () => ir(indice() - 1));
-  sig.addEventListener('click', () => ir(indice() + 1));
-  galeria.addEventListener('scroll', () => requestAnimationFrame(actualizar), { passive: true });
-  galeria.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); ir(indice() + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); ir(indice() - 1); }
-  });
-  actualizar();
+  const pista = galeria.querySelector('.galeria__pista');
+  const n = () => pista.querySelectorAll('img').length;
+  // Las imágenes que fallan se quitan solas; espera un momento antes de contar
+  setTimeout(() => {
+    if (n() < 2) return;
+    const flecha = (clase, etiqueta, d) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'galeria__flecha ' + clase; b.setAttribute('aria-label', etiqueta);
+      b.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+      return b;
+    };
+    const prev = flecha('galeria__flecha--prev', 'Imagen anterior', 'M15 6l-6 6 6 6');
+    const sig = flecha('galeria__flecha--sig', 'Imagen siguiente', 'M9 6l6 6-6 6');
+    const puntos = document.createElement('div');
+    puntos.className = 'galeria__puntos'; puntos.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < n(); i++) puntos.append(document.createElement('span'));
+    galeria.append(prev, sig, puntos);
+    const indice = () => pista.clientWidth ? Math.round(pista.scrollLeft / pista.clientWidth) : 0;
+    const ir = (i) => pista.scrollTo({ left: i * pista.clientWidth, behavior: reducir.matches ? 'auto' : 'smooth' });
+    const pintar = () => {
+      const i = indice();
+      prev.disabled = i === 0; sig.disabled = i === n() - 1;
+      [...puntos.children].forEach((p, k) => p.classList.toggle('activo', k === i));
+    };
+    prev.addEventListener('click', () => ir(indice() - 1));
+    sig.addEventListener('click', () => ir(indice() + 1));
+    pista.addEventListener('scroll', () => requestAnimationFrame(pintar), { passive: true });
+    pista.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); ir(indice() + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); ir(indice() - 1); }
+    });
+    pintar();
+  }, 300);
 }
