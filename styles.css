@@ -272,6 +272,23 @@ h1, h2, p { margin: 0; }
 }
 @media (hover: none) { .cursor-ver { display: none; } }
 
+/* Teléfono: placas y escenarios más compactos */
+@media (max-width: 600px) {
+  .pieza__marco { padding: 16px 16px 20px; }
+  .pieza__placa { padding: 0 18px 20px; column-gap: 10px; }
+  .pieza__titulo { font-size: 1.75rem; }
+  .laptop { width: 100%; }
+  .seccion-cab { margin-bottom: 24px; }
+  .contacto { padding-top: 64px; }
+  .contacto__palabra { font-size: clamp(3.4rem, 19vw, 5rem); }
+  .redes a { padding: 12px 18px; }
+  .galeria-movil img { height: 110px; }
+}
+@media (max-width: 360px) {
+  .portada__nombre { font-size: 3.6rem; }
+  .portada__frase { font-size: 1.15rem; }
+}
+
 /* ==========================================================
    Accesibilidad
    ========================================================== */
