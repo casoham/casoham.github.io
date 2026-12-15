@@ -3,7 +3,7 @@
 const reducir = matchMedia('(prefers-reduced-motion: reduce)');
 const conPuntero = matchMedia('(hover: hover) and (pointer: fine)');
 const EASE = 'cubic-bezier(.23, 1, .32, 1)';
-const ruta = (nombre) => `img/proyectos/${nombre}.jpg`;
+const ruta = (nombre) => `img/proyectos/${nombre.includes('.') ? nombre : nombre + '.jpg'}`;
 
 /* ---------- Barra: fondo translúcido al dejar la portada ---------- */
 const barra = document.getElementById('barra');
@@ -39,7 +39,7 @@ document.querySelectorAll('.aparece').forEach((el) => {
 });
 
 /* ---------- Galería en movimiento: dos filas con todas las imágenes ---------- */
-const todas = ['eco-1', 'depanas-1', 'ktest-1', 'grua-1', 'lessa-soham', 'eco-3', 'perlitas-1', 'depanas-3', 'eco-2', 'ktest-2', 'depanas-2', 'eco-4'];
+const todas = ['eco-1', 'chukulat-1.webp', 'depanas-1', 'ktest-1', 'grua-1', 'lessa-soham', 'eco-3', 'perlitas-1', 'depanas-3', 'eco-2', 'ktest-2', 'depanas-2', 'chukulat-3.webp', 'eco-4', 'chukulat-5.webp'];
 document.querySelectorAll('.galeria-movil__fila').forEach((fila, i) => {
   const lista = i ? [...todas].reverse() : todas;
   const html = lista.map((n) => `<img src="${ruta(n)}" alt="" loading="lazy" onerror="this.remove()">`).join('');
